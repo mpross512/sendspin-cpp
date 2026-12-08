@@ -829,7 +829,8 @@ TEST(VisualizerHandshake, ARunOfUpdatesPastHalfTheOrdinalsRangeKeepsTheHandshake
         SCOPED_TRACE(row.name);
         auto impl = make_impl();
         impl->stream_active = false;
-        impl->drain_task->drain_thread = std::thread([] {});
+        constexpr auto finished_drain = +[](VisualizerRole::Impl* /*self*/) {};
+        ASSERT_TRUE((impl->drain_task->drain_thread.start<finished_drain>(impl.get(), "test")));
         const auto report = [&impl] {
             impl->event_state->passed_slot.write(impl->boundary_ordinal.load());
         };

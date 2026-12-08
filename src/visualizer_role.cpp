@@ -221,7 +221,11 @@ bool VisualizerRole::Impl::start(InboundRing* ring) {
 
     platform_configure_thread("SsVis", 4096, static_cast<int>(this->config.priority),
                               this->config.psram_stack);
-    this->drain_task->drain_thread = std::thread(drain_thread_func, this);
+    if (!this->drain_task->drain_thread.start<&VisualizerRole::Impl::drain_thread_func>(
+            this, "SsVis")) {
+        this->drain_task->inbound.unbind();
+        return false;
+    }
     return true;
 }
 

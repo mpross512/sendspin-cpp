@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "platform/thread.h"
 #include "inbound_ring.h"
 #include "inbox.h"
 #include "platform/memory.h"
@@ -30,7 +31,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <thread>
 #include <type_traits>
 
 namespace sendspin {
@@ -183,7 +183,7 @@ struct ArtworkRole::Impl : RoleTeardown {
     struct DrainTask {
         /// Its item list's flags also carry the decode thread's command bit.
         InboundConsumer inbound;
-        std::thread drain_thread;
+        PlatformThread drain_thread;
         /// Decode thread only; see ArtworkAssembly.
         ArtworkAssembly assemblies[ARTWORK_MAX_SLOTS];
         /// Guarded by slot_mutex; see SlotGate.

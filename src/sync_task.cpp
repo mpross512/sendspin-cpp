@@ -198,7 +198,10 @@ bool SyncTask::start(InboundRing* ring, bool task_stack_in_psram, unsigned prior
     platform_configure_thread("SsSync", SYNC_TASK_STACK_SIZE, static_cast<int>(priority),
                               task_stack_in_psram);
 
-    this->sync_thread_ = std::thread(thread_entry, this);
+    if (!this->sync_thread_.start<&SyncTask::thread_entry>(this, "SsSync")) {
+        this->inbound_.unbind();
+        return false;
+    }
 
     // Wait for the thread to reach IDLE before returning
     this->event_flags_.wait(EventGroupBits::TASK_IDLE | EventGroupBits::TASK_STOPPED, false, false,

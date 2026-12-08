@@ -57,7 +57,10 @@ bool ProtocolTask::start(Tick tick, size_t stack_size, unsigned priority, bool s
     this->tick_ = std::move(tick);
 
     platform_configure_thread("SsProto", stack_size, static_cast<int>(priority), stack_in_psram);
-    this->thread_ = std::thread(thread_entry, this);
+    if (!this->thread_.start<&ProtocolTask::thread_entry>(this, "SsProto")) {
+        this->tick_ = nullptr;
+        return false;
+    }
     return true;
 }
 

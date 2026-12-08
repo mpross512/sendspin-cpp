@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "platform/thread.h"
 #include "constants.h"
 #include "crypto/constants.h"
 #include "inbound_ring.h"
@@ -34,7 +35,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <thread>
 
 namespace sendspin {
 
@@ -209,7 +209,7 @@ protected:
     std::unique_ptr<FlacSourceEncoder> flac_encoder_;
     std::unique_ptr<OutboundRing> capture_ring_;
     std::unique_ptr<OutboundRing> outbound_ring_;
-    std::thread task_thread_;
+    PlatformThread task_thread_;
 
     // Pointer fields
     /// The capture item being read; task thread only, like every field below that is not atomic

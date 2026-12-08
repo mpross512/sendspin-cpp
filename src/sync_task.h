@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "platform/thread.h"
 #include "audio_stream_info.h"
 #include "audio_types.h"
 #include "decoder.h"
@@ -30,7 +31,6 @@
 
 #include <atomic>
 #include <memory>
-#include <thread>
 
 namespace sendspin {
 
@@ -408,7 +408,7 @@ protected:
     // Latest-wins slot that merges (sum frames, keep latest finish_timestamp)
     // updates from the audio callback and is drained by the sync thread.
     ShadowSlot<PlaybackProgress> playback_progress_slot_;
-    std::thread sync_thread_;
+    PlatformThread sync_thread_;
 
     /// See inbound(); InboundConsumer states its threads.
     InboundConsumer inbound_;

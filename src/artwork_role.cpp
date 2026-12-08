@@ -143,7 +143,12 @@ bool ArtworkRole::Impl::start(InboundRing* ring) {
 
     platform_configure_thread("SsArt", 4096, static_cast<int>(this->config.priority),
                               this->config.psram_stack);
-    this->drain_task->drain_thread = std::thread(drain_thread_func, this);
+    if (!this->drain_task->drain_thread.start<&ArtworkRole::Impl::drain_thread_func>(this,
+                                                                                      "SsArt")) {
+        this->drain_task->inbound.unbind();
+        release_buffers();
+        return false;
+    }
     return true;
 }
 

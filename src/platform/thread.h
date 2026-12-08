@@ -121,3 +121,109 @@ inline void platform_yield_window_sleep(int64_t /*duration_us*/) {}
 }  // namespace sendspin
 
 #endif  // ESP_PLATFORM
+
+#ifdef ESP_PLATFORM
+#include <pthread.h>
+#else
+#include <system_error>
+#endif
+
+namespace sendspin {
+
+/// @brief A joinable thread whose start can fail without aborting
+///
+/// std::thread reports a failed spawn by throwing std::system_error. Built without exceptions
+/// (ESP-IDF's default, and ESPHome's), that throw is an abort, so running out of heap for a task
+/// stack crashed the device instead of failing start(). On ESP-IDF this calls pthread_create()
+/// directly (which honours platform_configure_thread() exactly as std::thread does) and reports
+/// its error; on host it wraps std::thread.
+///
+/// Neither copyable nor movable: the running thread holds a pointer to this object's state.
+class PlatformThread {
+public:
+    PlatformThread() = default;
+    ~PlatformThread() = default;
+    PlatformThread(const PlatformThread&) = delete;
+    PlatformThread& operator=(const PlatformThread&) = delete;
+    PlatformThread(PlatformThread&&) = delete;
+    PlatformThread& operator=(PlatformThread&&) = delete;
+
+    /// @brief Starts `Entry(arg)` on a new thread, configured by the calling thread's last
+    /// platform_configure_thread()
+    /// @return false if the thread is already running or could not be created (logged)
+    template <auto Entry, typename Arg>
+    bool start(Arg* arg, const char* name) {
+        if (this->joinable()) {
+            return false;
+        }
+        this->invoke_ = [](void* a) { Entry(static_cast<Arg*>(a)); };
+        this->arg_ = arg;
+        return this->spawn(name);
+    }
+
+#ifdef ESP_PLATFORM
+    bool joinable() const {
+        return this->running_;
+    }
+
+    void join() {
+        if (!this->running_) {
+            return;
+        }
+        pthread_join(this->handle_, nullptr);
+        this->running_ = false;
+    }
+
+private:
+    static void* trampoline(void* self) {
+        auto* thread = static_cast<PlatformThread*>(self);
+        thread->invoke_(thread->arg_);
+        return nullptr;
+    }
+
+    bool spawn(const char* name) {
+        const int err = pthread_create(&this->handle_, nullptr, &PlatformThread::trampoline, this);
+        if (err != 0) {
+            SS_LOGE("sendspin.thread",
+                    "Couldn't start %s (error %d); free internal heap %u, largest block %u", name,
+                    err, static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                    static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)));
+            return false;
+        }
+        this->running_ = true;
+        return true;
+    }
+
+    pthread_t handle_{};
+    bool running_{false};
+#else
+    bool joinable() const {
+        return this->thread_.joinable();
+    }
+
+    void join() {
+        this->thread_.join();
+    }
+
+private:
+    bool spawn(const char* /*name*/) {
+#if defined(__cpp_exceptions)
+        try {
+            this->thread_ = std::thread(this->invoke_, this->arg_);
+        } catch (const std::system_error&) {
+            return false;
+        }
+#else
+        this->thread_ = std::thread(this->invoke_, this->arg_);
+#endif
+        return true;
+    }
+
+    std::thread thread_;
+#endif
+
+    void (*invoke_)(void*){nullptr};
+    void* arg_{nullptr};
+};
+
+}  // namespace sendspin

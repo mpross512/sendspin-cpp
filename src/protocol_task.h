@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "platform/thread.h"
 #include "platform/event_flags.h"
 #include "protocol_messages.h"
 #include "sendspin/config.h"
@@ -33,7 +34,6 @@
 #include <mutex>
 #include <optional>
 #include <string>
-#include <thread>
 #include <type_traits>
 
 namespace sendspin {
@@ -304,7 +304,7 @@ private:
     /// The newest client/state snapshot not yet taken. Written by the main loop, taken by the
     /// protocol task; guarded by command_mutex_.
     std::optional<ClientStateMessage> latest_state_;
-    std::thread thread_;
+    PlatformThread thread_;
     /// The protocol work, set by start() before the thread exists and read only by the thread.
     Tick tick_;
     /// The lifecycle requests posted since the last take. Merged from any thread, taken by the
